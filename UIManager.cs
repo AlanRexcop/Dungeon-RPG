@@ -13,13 +13,14 @@ public class UIManager
     // show player to input a number
     public string ReadLine() => Console.ReadLine() ?? string.Empty;
 
-    public void showPromptInt(Character character)
+    public void showPromptInt(Character character) // the name is a bit confusing, make it bit hard to find where the skill is show
     {
         // stub for now, need skill interface to store character skill, then loop over it
         Console.WriteLine("0. skip");
         for (int i = 0; i < character.Skills.Count; i++)
         {
-            Console.WriteLine($"{i + 1}. {character.Skills[i].Name} (MP: {character.Skills[i].ManaCost})");
+            string canUse = character.Skills[i].CanUse(character) ? "[x]" : "";
+            Console.WriteLine($"{i + 1}. {character.Skills[i].Name} (MP: {character.Skills[i].ManaCost}) {canUse}");
         }
     }
 

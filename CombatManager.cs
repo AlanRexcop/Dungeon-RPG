@@ -6,6 +6,10 @@ public interface ISkill
     string Name { get; }
     int ManaCost { get; }
     AttackResult Execute(Character user, Character target);
+    bool CanUse(Character user)
+    {
+        return user.Mana >= ManaCost;
+    }
 }
 // might probably made an abstract for all basic skill where you only need to change some stat to make it different
 // then we can support more complex skill
@@ -81,7 +85,7 @@ public class CombatManager
 
 
     // initially I put the check burn duration inside turn manager, but it probably better put it here.
-    public EffectResult TickBurn(Character character)
+    public static EffectResult TickBurn(Character character)
     {
         int actualDamage = 0;
         bool tick = false;

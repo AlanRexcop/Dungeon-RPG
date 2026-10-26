@@ -18,7 +18,7 @@ public class TurnManager(Character player, Character enemy, UIManager UI)
 
         // apply status to player
         // this is really hard to loop(apply effect -> show UI animation), cant wrap my head around yet
-        EffectResult effect = combatManager.TickBurn(activeCharacter);
+        EffectResult effect = CombatManager.TickBurn(activeCharacter);
         uIManager.showEffect(activeCharacter, effect);
 
         if(activeCharacter.Health <= 0) // check if dead after burning
@@ -102,7 +102,7 @@ public class TurnManager(Character player, Character enemy, UIManager UI)
                 // but passing player state to UI might be bad. the player stat is not final and might need change depend on gameplay tuning
                 // might be a better idea to declare an interface function to pass the needed data.
 				uIManager.showPromptInt(Player);
-                (input, status) = playerController.GetInput(0, Player.numSkill());
+                (input, status) = playerController.GetInput(0, Player.Skills.Count());
                 uIManager.showInputStatus(status);
             }while (status != 0);
             return input;

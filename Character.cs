@@ -49,11 +49,6 @@ public class Character
             return true;
         }else return false;
     }
-    // need to change to counting skill later
-    public int numSkill()
-    {
-        return Skills.Count;
-    }
 }
 
 public static class CharacterCreator
