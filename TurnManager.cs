@@ -1,21 +1,15 @@
-public class TurnManager(Character player, Character enemy, UIManager UI)
+public class TurnManager(Character player, List<Character> enemies, UIManager UI)
 {
-    Character Player = player, Enemy = enemy;
+    Character Player = player;
+    List<Character> Enemies = enemies;
     CombatManager combatManager = new CombatManager();
     UIManager uIManager = UI;
     PlayerController playerController = new PlayerController(UI.ReadLine);
     AIController aiController = new AIController();
 
     // orchestrating what UI show and how a turn run.
-    public void RunTurn(bool isPlayerTurn)
+    public void RunTurn(Character activeCharacter)
     {
-        Character activeCharacter;
-        if(isPlayerTurn) {
-			uIManager.showCombatStatus(Player, Enemy);
-			activeCharacter = Player;
-		}
-        else activeCharacter = Enemy;
-
         // apply status to player
         // this is really hard to loop(apply effect -> show UI animation), cant wrap my head around yet
         EffectResult effect = CombatManager.TickBurn(activeCharacter);
@@ -28,45 +22,42 @@ public class TurnManager(Character player, Character enemy, UIManager UI)
         }
 
         // take player input, which skill he chose
-        int skillChoice = GetInput(isPlayerTurn);
-        int targetChoice = 0; // stub
-        // apply to enemy
-        Character target = GetTarget(isPlayerTurn, targetChoice);
-        // suddenly an interface here come in handy
+        while(true){
+            int skillChoice = GetAction(activeCharacter);
 
-        if (skillChoice == 0)
-		{
-			uIManager.showSkipTurn(activeCharacter);
-		}
-		else
-		{
-        	ISkill skill = activeCharacter.Skills[skillChoice-1];
+            if (skillChoice == 0)
+            {
+                uIManager.showSkipTurn(activeCharacter);
+                return;
+            }
+            Character? target = GetTarget(activeCharacter); // should i make this return index? kinda want to avoid null
+            if(target is null)continue;
+            ISkill skill = activeCharacter.Skills[skillChoice-1];
             AttackResult result = skill.Execute(activeCharacter, target);
             uIManager.showAction(activeCharacter, target, result); // if need to upgrade to console graphic with animation, can make a fire command here that log animation and the time it fire. UI manager can then iterate all the event and play the correct frame and animation 
-            // old me would probably... (after checking old code, kinda ew, drop it was a good idea)
-            // so old me would probably define a function interface of how to construct the action string in the skill class, 
-            // then pass it back here then pass to UI for printing, but then I havent define a UI class yet so console writeline we go
-            // it seems old me dont like the idea of a class create solely to pass data here, since that is a hassle to old me. 
-            // what was I thinking back then?
-            // He think that do the thing right when the data is created is shorter and less code than passing it around. in someway that true but it make it very hard to reason across the many layer in a system
-
-		}
-
-        // check enemy dead, here turn manager have to know player state, not very clear but work for now
-        if(target.Health <= 0)
-        {
-            uIManager.showDead(target);
+            
+            // check enemy dead, here turn manager have to know player state, not very clear but work for now
+            // should move this logic else where, in case of aoe
+            if(target.Health <= 0)
+            {
+                uIManager.showDead(target);
+            }
+            break;
         }
     }
 
     public void gameloop()
     {
-        bool isPlayerTurn = true;
-        while (!isBattleConclude(isPlayerTurn))
+        int activeIdx = 0;
+        while (!isBattleConclude())
         {
-            RunTurn(isPlayerTurn);
-            isPlayerTurn = !isPlayerTurn;
-
+            if(activeIdx == 0){
+                uIManager.showCombatStatus(Player, Enemies); // dont know if this clean lol, but condition in runturn for player ui is weird when there already an condition here
+                RunTurn(Player);
+            }
+            else if(Enemies[activeIdx-1].Health > 0)
+                RunTurn(Enemies[activeIdx-1]);
+            activeIdx = (activeIdx + 1) % (Enemies.Count+1);
         }
 
         // this probably fine, since this function only handle battle loop and fire win loss condition
@@ -83,41 +74,57 @@ public class TurnManager(Character player, Character enemy, UIManager UI)
     }
 
     // choosing target logic can be here later, input is support to be player input to target specific enemy later
-    public Character GetTarget(bool isPlayerTurn, int input)
+    public Character? GetTarget(Character activeCharacter) // similar to getAction, should be fine for now, they return different type now anyway
     {
-        if(isPlayerTurn)
-            return Enemy;
+        if (activeCharacter.IsPlayerControlled)
+        {
+            int target, status;
+            List<Character>targetable = Enemies.Where(e => e.Health > 0).ToList();
+            do{
+                uIManager.showTarget(targetable); 
+                (target, status) = playerController.GetInput(0, targetable.Count);
+                uIManager.showInputStatus(status);
+            }while (status != 0);
+            if(target==0) return null;
+            return targetable[target-1];
+        }
         else
-            return Player;
+        {
+            return Player; // need AI target choosing later
+        }
     }
     // I seems to have a habit of writting many small function now, that come from me have to refactor a huge research codebase
     // idk if fire UI signal from here is good, i'm kinda try to avoid let PlayerController handle it, but this bloat turnManager
-    public int GetInput(bool isPlayerTurn)
+    // it okay, design choice, avoid
+    public int GetAction(Character activeCharacter)
     {
-        if(isPlayerTurn)
+        if(activeCharacter.IsPlayerControlled)
         {
             int input, status;
             do{
                 // need player state or skill list data to do skill menu. 
                 // but passing player state to UI might be bad. the player stat is not final and might need change depend on gameplay tuning
                 // might be a better idea to declare an interface function to pass the needed data.
-				uIManager.showPromptInt(Player);
-                (input, status) = playerController.GetInput(0, Player.Skills.Count());
+				uIManager.showActionList(activeCharacter);
+                (input, status) = playerController.GetInput(0, activeCharacter.Skills.Count);
                 uIManager.showInputStatus(status);
             }while (status != 0);
             return input;
         }
         else
         {
-            return aiController.GetInput(Enemy);
+            return aiController.GetInput(activeCharacter);
         }
     }
 
-    public bool isBattleConclude(bool isPlayerTurn)
+    // dummy code, later might replace with check all team member on each side
+    // also check special case if damage reflect make out of turn dead too
+    // nah, that domain logic, let this handle checking health only
+    public bool isBattleConclude()
     {
-        // dummy code, later might replace with check all team member on each side
-        // also check special case if damage reflect make out of turn dead too
-        return Player.Health <= 0 || Enemy.Health <= 0;
+        // battle ends when player is dead or all enemies are dead
+        if (Player.Health <= 0) return true;
+        return enemies.All(e => e.Health <= 0);
     }
 }
 // should player controller know about player state and UI manager?

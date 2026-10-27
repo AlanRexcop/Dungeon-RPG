@@ -20,11 +20,11 @@ static public class Test
         character.BurnDuration = 1;
 
         // First tick: should deal damage and decrement to 0
-        EffectResult effect = combat.TickBurn(character);
+        EffectResult effect = CombatManager.TickBurn(character);
         if (!effect.Tick || character.BurnDuration != 0 || character.Health == 100) return false;
 
         // Second tick: burn expired, should not tick
-        EffectResult effectAgain = combat.TickBurn(character);
+        EffectResult effectAgain = CombatManager.TickBurn(character);
         if (effectAgain.Tick) return false;
 
         return true;

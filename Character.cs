@@ -7,12 +7,13 @@ public class Character
     public int MaxMana{get; private set;}=20;
     public int Defense{get; private set;}=10;
     public int AttackPower{get; private set;}=10;
+    public bool IsPlayerControlled { get; set; }
     
     private readonly List<ISkill> _skills;
     public IReadOnlyList<ISkill> Skills => _skills;
     public int BurnDuration{get; set;}=-1; 
 
-    public Character(string name, int maxHealth, int maxMana, int defense, int attackPower, List<ISkill> skills)
+    public Character(string name, int maxHealth, int maxMana, int defense, int attackPower, List<ISkill> skills, bool isPlayerControlled = false)
     {
         Name = name;
         MaxHealth = maxHealth;
@@ -22,6 +23,7 @@ public class Character
         Defense = defense;
         AttackPower = attackPower;
         _skills = skills;
+        IsPlayerControlled = isPlayerControlled;
     }
 
     public void ChangeHealth(int amount)
@@ -59,7 +61,7 @@ public static class CharacterCreator
             new SlashAttack(),
             new PierceSkill(),
             new FireballSkill()
-        ]);
+        ], false);
     }
 
     public static Character CreatePlayer()
@@ -68,7 +70,7 @@ public static class CharacterCreator
             new SlashAttack(),
             new PierceSkill(),
             new FireballSkill()
-        ]);
+        ], true);
     }
 }
 
