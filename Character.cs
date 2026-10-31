@@ -28,10 +28,9 @@ public class Character
 
     public int Heal(int amount)
     {
-        int actualHeal = Math.Min(Health, Health + amount);
-        actualHeal -= Health;
-        Health += actualHeal;
-        return actualHeal;
+        int before = Health;
+        Health = Math.Min(MaxHealth, Health + amount);
+        return Health - before;
     }
     
     public int TakeDamage(int amount)
@@ -43,10 +42,9 @@ public class Character
 
     public int RestoreMana(int amount)
     {
-        int actualRestoreMana = Math.Min(Mana, Mana + amount);
-        actualRestoreMana -= Mana;
-        Mana += actualRestoreMana;
-        return actualRestoreMana;
+        int before = Mana;
+        Mana = Math.Min(MaxMana, Mana + amount);
+        return Mana - before;
     }
 
     public bool ConsumeMana(int amount)
@@ -56,6 +54,13 @@ public class Character
             Mana -= amount;
             return true;
         }else return false;
+    }
+
+    // idk if it worth making this function, since I doubt it going to change for some functionality in the future
+    // hide the query logic for readability maybe? idk
+    public IReadOnlyList<ISkill> GetUsableSkill()
+    {
+        return _skills.Where(s => s.CanUse(this)).ToList();
     }
 }
 

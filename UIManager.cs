@@ -19,7 +19,7 @@ public class UIManager
         Console.WriteLine("0. skip");
         for (int i = 0; i < character.Skills.Count; i++)
         {
-            string canUse = character.Skills[i].CanUse(character) ? "" : "[x]";
+            string canUse = character.Skills[i].CanUse(character) ? "" : "[x mana]";
             Console.WriteLine($"{i + 1}. {character.Skills[i].Name} (MP: {character.Skills[i].ManaCost}) {canUse}");
         }
     }
@@ -60,12 +60,6 @@ public class UIManager
         	Log($"{doer.Name} fail to used {result.Action} on {receiver.Name}");
     }
 
-    // deadcode right now, no one use it
-    public void showNotEnoughMana(Character character)
-    {
-        Log(character.Name + " dont have enough mana!");
-    }
-
     public void showDead(Character character)
     {
         Log(character.Name + " is defeated.");
@@ -86,6 +80,7 @@ public class UIManager
         Log(character.Name + " skip turn.");
     }
 	// properly need a proper struct to wrap combat status here
+    // design choice to show dead enemy
     public void showCombatStatus(Character player, IReadOnlyList<Character> enemies)
     {
         Console.Clear();

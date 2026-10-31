@@ -1,12 +1,14 @@
 public enum BattleOutcome { InProgress, PlayerWins, PlayerLoses };
 
-public class TurnManager(Character player, List<Character> enemies, UIManager UI)
+public class TurnManager(Character player, List<Character> enemies, UIManager UI, Random rng)
 {
     Character Player = player;
-    List<Character> Enemies = enemies;
+    List<Character> Enemies = enemies.ToList();
     UIManager uIManager = UI;
     PlayerController playerController = new PlayerController(UI.ReadLine);
-    AIController aiController = new AIController();
+    AIController aiController = new AIController(rng);
+
+    const int TurnDelayTime = 1000;
 
     // orchestrating what UI show and how a turn run.
     public void RunTurn(Character activeCharacter)
@@ -60,7 +62,7 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
             else if(Enemies[activeIdx-1].Health > 0)
             {
                 RunTurn(Enemies[activeIdx-1]);
-                Thread.Sleep(2000);
+                Thread.Sleep(TurnDelayTime);
             }
             activeIdx = (activeIdx + 1) % (Enemies.Count+1);
         }
@@ -165,11 +167,19 @@ public class PlayerController(Func<string?> ReadInput)
 }
 
 // check possible enemy move, then random from them
-public class AIController
+public class AIController(Random rng)
 {
-    // dummy code for now
+    Random rng = rng;
+    // don't know how random class work in C#, maybe add a weighted probability for each skill later?
+    // or state logic
+    // if want easy debug then this should be stateless class. and strict control on what the AI can see maybe?
     public int GetInput(Character character)
     {
-        return 1;
+        var usable = character.Skills
+            .Select((skill, index) => (skill, index))
+            .Where(pair => pair.skill.CanUse(character))
+            .ToList();
+        if (usable.Count == 0) return 0;
+        return usable[rng.Next(usable.Count)].index + 1;
     }
 }
