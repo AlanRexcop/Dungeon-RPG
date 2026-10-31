@@ -93,12 +93,21 @@ static public class Test
 
     static bool TestAIController()
     {
-        var rng = new Random(42);
+        // 1. Contract: every call returns 0 or a valid usable 1-based index
         var character = CharacterCreator.CreateGrunt();
-        var ai = new AIController(rng);
-        int result = ai.GetInput(character);
-        // Seeded (42) selection among Slash/Pierce/Fireball (all usable with 15 mana)
-        if (result != 3) return false;
+        var ai = new AIController(new Random(42));
+        for (int i = 0; i < 100; i++)
+        {
+            int result = ai.GetInput(character);
+            if (result < 0 || result > character.Skills.Count) return false; // test out of range
+            if (result > 0 && !character.Skills[result - 1].CanUse(character)) return false;  // test usable skill only
+        }
+
+        // 2. No usable skills -> must return 0
+        var broke = new Character("Broke", 100, 0, 10, 10, [ new PierceSkill() ]);
+        var ai2 = new AIController(new Random(1));
+        if (ai2.GetInput(broke) != 0) return false;
+
         return true;
     }
 

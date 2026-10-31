@@ -169,7 +169,6 @@ public class PlayerController(Func<string?> ReadInput)
 // check possible enemy move, then random from them
 public class AIController(Random rng)
 {
-    Random rng = rng;
     // don't know how random class work in C#, maybe add a weighted probability for each skill later?
     // or state logic
     // if want easy debug then this should be stateless class. and strict control on what the AI can see maybe?
