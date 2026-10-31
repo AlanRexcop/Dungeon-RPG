@@ -88,6 +88,7 @@ public class UIManager
 	// properly need a proper struct to wrap combat status here
     public void showCombatStatus(Character player, IReadOnlyList<Character> enemies)
     {
+        Console.Clear();
         Console.WriteLine($"""
         =================== COMBAT ===================
         {player.Name,-12} HP: {player.Health}/{player.MaxHealth} | MP: {player.Mana}/{player.MaxMana}
@@ -95,7 +96,7 @@ public class UIManager
         """);
         foreach (var e in enemies)
             Console.WriteLine($"{e.Name,-12} HP: {e.Health}/{e.MaxHealth}");
-        Console.WriteLine("    =============================================");
+        Console.WriteLine("=============================================");
     }
 
     public void WaitForExit()

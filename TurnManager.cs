@@ -1,3 +1,5 @@
+public enum BattleOutcome { InProgress, PlayerWins, PlayerLoses };
+
 public class TurnManager(Character player, List<Character> enemies, UIManager UI)
 {
     Character Player = player;
@@ -49,20 +51,24 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
     public void gameloop()
     {
         int activeIdx = 0;
-        while (!isBattleConclude())
+        BattleOutcome outcome;
+        while ((outcome = IsBattleConclude()) == BattleOutcome.InProgress)
         {
             if(activeIdx == 0){
                 uIManager.showCombatStatus(Player, Enemies); // dont know if this clean lol, but condition in runturn for player ui is weird when there already an condition here
                 RunTurn(Player);
             }
             else if(Enemies[activeIdx-1].Health > 0)
+            {
                 RunTurn(Enemies[activeIdx-1]);
+                Thread.Sleep(2000);
+            }
             activeIdx = (activeIdx + 1) % (Enemies.Count+1);
         }
 
         // this probably fine, since this function only handle battle loop and fire win loss condition
         // probably still clean.
-        if (Player.Health <= 0)
+        if (outcome == BattleOutcome.PlayerLoses)
         {
             uIManager.showLoss(Player);
         }
@@ -120,11 +126,12 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
     // dummy code, later might replace with check all team member on each side
     // also check special case if damage reflect make out of turn dead too
     // nah, that domain logic, let this handle checking health only
-    public bool isBattleConclude()
+    public BattleOutcome IsBattleConclude()
     {
         // battle ends when player is dead or all enemies are dead
-        if (Player.Health <= 0) return true;
-        return enemies.All(e => e.Health <= 0);
+        if (Player.Health <= 0) return BattleOutcome.PlayerLoses;
+        if (enemies.All(e => e.Health <= 0)) return BattleOutcome.PlayerWins;
+        return BattleOutcome.InProgress;
     }
 }
 // should player controller know about player state and UI manager?
