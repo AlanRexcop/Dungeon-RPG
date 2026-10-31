@@ -11,7 +11,7 @@ public class Character
     
     private readonly List<ISkill> _skills;
     public IReadOnlyList<ISkill> Skills => _skills;
-    public int BurnDuration{get; set;}=-1; 
+    public int BurnDuration{get; set;}=0; 
 
     public Character(string name, int maxHealth, int maxMana, int defense, int attackPower, List<ISkill> skills, bool isPlayerControlled = false)
     {
@@ -22,13 +22,16 @@ public class Character
         Mana = MaxMana;
         Defense = defense;
         AttackPower = attackPower;
-        _skills = skills;
+        _skills = skills.ToList();  // copy skill list
         IsPlayerControlled = isPlayerControlled;
     }
 
-    public void ChangeHealth(int amount)
+    public int Heal(int amount)
     {
-        Health = Math.Clamp(Health + amount, 0, MaxHealth);
+        int actualHeal = Math.Min(Health, Health + amount);
+        actualHeal -= Health;
+        Health += actualHeal;
+        return actualHeal;
     }
     
     public int TakeDamage(int amount)
@@ -38,16 +41,19 @@ public class Character
         return actualDamage;
     }
 
-    public void ChangeMana(int amount)
+    public int RestoreMana(int amount)
     {
-        Mana = Math.Clamp(Mana + amount, 0, MaxMana);
+        int actualRestoreMana = Math.Min(Mana, Mana + amount);
+        actualRestoreMana -= Mana;
+        Mana += actualRestoreMana;
+        return actualRestoreMana;
     }
 
     public bool ConsumeMana(int amount)
     {
         if(Mana >= amount)
         {
-            ChangeMana(-amount);
+            Mana -= amount;
             return true;
         }else return false;
     }

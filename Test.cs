@@ -51,6 +51,31 @@ static public class Test
         return true;
     }
 
+    static bool TestBattleOutcome()
+    {
+        var ui = new UIManager();
+        // empty enemy list -> PlayerWins
+        var player = CharacterCreator.CreatePlayer();
+        var tm1 = new TurnManager(player, new List<Character>(), ui);
+        if (tm1.IsBattleConclude() != BattleOutcome.PlayerWins) return false;
+
+        // dead player -> PlayerLoses
+        // must be careful when changing how damage is taken here
+        var player2 = CharacterCreator.CreatePlayer();
+        player2.TakeDamage(player2.MaxHealth);
+        var grunt = CharacterCreator.CreateGrunt();
+        var tm2 = new TurnManager(player2, new List<Character> { grunt }, ui);
+        if (tm2.IsBattleConclude() != BattleOutcome.PlayerLoses) return false;
+
+        // both alive -> InProgress
+        var player3 = CharacterCreator.CreatePlayer();
+        var grunt2 = CharacterCreator.CreateGrunt();
+        var tm3 = new TurnManager(player3, new List<Character> { grunt2 }, ui);
+        if (tm3.IsBattleConclude() != BattleOutcome.InProgress) return false;
+
+        return true;
+    }
+    
     static public bool RunTest()
     {
         if (!testDamageFormula())
@@ -68,6 +93,12 @@ static public class Test
         if (!TestConsumeMana())
         {
             Console.WriteLine("Tests Consume Mana failed. Exiting.");
+            return false;
+        }
+
+        if (!TestBattleOutcome())
+        {
+            Console.WriteLine("Tests Battle Outcome failed. Exiting.");
             return false;
         }
         return true;

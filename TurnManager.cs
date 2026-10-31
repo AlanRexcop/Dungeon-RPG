@@ -4,7 +4,6 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
 {
     Character Player = player;
     List<Character> Enemies = enemies;
-    CombatManager combatManager = new CombatManager();
     UIManager uIManager = UI;
     PlayerController playerController = new PlayerController(UI.ReadLine);
     AIController aiController = new AIController();
@@ -130,7 +129,7 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
     {
         // battle ends when player is dead or all enemies are dead
         if (Player.Health <= 0) return BattleOutcome.PlayerLoses;
-        if (enemies.All(e => e.Health <= 0)) return BattleOutcome.PlayerWins;
+        if (Enemies.All(e => e.Health <= 0)) return BattleOutcome.PlayerWins;
         return BattleOutcome.InProgress;
     }
 }
