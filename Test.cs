@@ -104,7 +104,7 @@ static public class Test
         }
 
         // 2. No usable skills -> must return 0
-        var broke = new Character("Broke", 100, 0, 10, 10, [ new PierceSkill() ]);
+        var broke = new Character("Broke", 100, 0, 10, 10, [ SkillRegistry.Pierce ]);
         var ai2 = new AIController(new Random(1));
         if (ai2.GetInput(broke) != 0) return false;
 

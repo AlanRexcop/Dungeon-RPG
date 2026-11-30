@@ -35,8 +35,8 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
             }
             Character? target = GetTarget(activeCharacter); // should i make this return index? kinda want to avoid null
             if(target is null)continue;
-            ISkill skill = activeCharacter.Skills[skillChoice-1];
-            AttackResult result = skill.Execute(activeCharacter, target);
+            Skill skill = activeCharacter.Skills[skillChoice-1];
+            AttackResult result = skill.Execute(activeCharacter, target, rng);
             uIManager.showAction(activeCharacter, target, result); // if need to upgrade to console graphic with animation, can make a fire command here that log animation and the time it fire. UI manager can then iterate all the event and play the correct frame and animation 
             
             // check enemy dead, here turn manager have to know player state, not very clear but work for now

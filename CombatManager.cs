@@ -1,77 +1,92 @@
 public record AttackResult(bool Success, int DamageDealt, string Action);
 public record EffectResult(bool Tick, int DamageDealt, string EffectName);
 
-public interface ISkill
+// i don't thing this scale very well, maybe a list of <enum, int>, so far only 2 effect so fine
+public record EffectOutcome(int Damage = 0, int Heal = 0);
+
+// it start to get complex...
+public enum TargetingMode { SingleEnemy, AllEnemies, Self, SingleAlly }
+
+public class Skill
 {
-    string Name { get; }
-    int ManaCost { get; }
-    AttackResult Execute(Character user, Character target);
-    bool CanUse(Character user)
+    public string Name { get; }
+    public int ManaCost { get; }
+    public TargetingMode Targeting { get; }
+    public IReadOnlyList<SkillEffect> Effects { get; }
+    
+    public Skill(string name, int manaCost, TargetingMode targeting, List<SkillEffect> effects)
+    {
+        Name = name;
+        ManaCost = manaCost;
+        Targeting = targeting;
+        Effects = effects.ToList(); // defensive copy
+    }
+
+    public bool CanUse(Character user)
     {
         return user.Mana >= ManaCost;
     }
-}
-// might probably made an abstract for all basic skill where you only need to change some stat to make it different
-// then we can support more complex skill
-public class SlashAttack : ISkill
-{
-
-    public string Name => "Slash";
-    public int ManaCost => 0;
-
-    public AttackResult Execute(Character attacker, Character defender)
+    public AttackResult Execute(Character attacker, Character defender, Random rng)
     {
-        // we will let damage calculation live at float type, 
-        // until when does it directly affect Health where we convert it back to int
-        int damageReceive = (int)CombatManager.ResolveAttack(attacker.AttackPower, defender.Defense);
-        int actualDamage = defender.TakeDamage(damageReceive); 
-        return new AttackResult(true, actualDamage, Name);    
-    }   
-}
-
-// a lower attack power move with piecing capability
-public class PierceSkill : ISkill
-{
-    public string Name => "Pierce";
-    public int ManaCost => 5;
-    public AttackResult Execute(Character attacker, Character defender)
-    {
-        int actualDamage = 0;
         bool success = false;
+        int totalDamage = 0, totalHeal = 0;
         if (attacker.ConsumeMana(ManaCost))
         {
-            int damageReceive = (int)CombatManager.ResolveAttack(attacker.AttackPower * 0.8 + 5, defender.Defense * 0.8);
-            actualDamage = defender.TakeDamage(damageReceive);               
-            success = true; 
+            success = true;
+            foreach (var effect in Effects)
+            {
+                var outcome = effect.Apply(attacker, defender, rng);
+                totalDamage += outcome.Damage;
+                totalHeal += outcome.Heal;
+            }
         }
-        return new AttackResult(success, actualDamage, Name);        
+        return new AttackResult(success, totalDamage, Name);        
     }
 }
 
-// a burn attack with burn status effect
-// at this point in the past I would think why need a system like this where I only need to change a few number to make a new skill, 
-// so I invent a whole new stamina bar and add multiphase fancy skill with special target mechanic, and everything went south.
-// maybe list of defender? since fireball explode.
-public class FireballSkill : ISkill
+public interface SkillEffect
 {
-    public string Name => "Fire ball";
-    public int ManaCost => 10;
-    public AttackResult Execute(Character attacker, Character defender)
+    public EffectOutcome Apply(Character user, Character target, Random rng);
+}
+
+public class DamageEffect(
+    double attackScale, int flatAttackBonus,
+    double defenseScale, int flatDefenseBonus
+) : SkillEffect
+{
+    public EffectOutcome Apply(Character user, Character target, Random rng)
     {
-        int actualDamage = 0;
-        bool success = false;
-        if (attacker.ConsumeMana(ManaCost))
-        {
-            int damageReceive = (int)CombatManager.ResolveAttack(attacker.AttackPower * 1.2 + 10, defender.Defense);
-            actualDamage = defender.TakeDamage(damageReceive);   
-            defender.BurnDuration = Math.Max(5, defender.BurnDuration);            
-            success = true; 
-        }
-        return new AttackResult(success, actualDamage, Name);        
+        double attack = user.AttackPower * attackScale + flatAttackBonus;
+        double defense = target.Defense * defenseScale + flatDefenseBonus;
+        int rawDamage = (int)CombatManager.ResolveAttack(attack, defense);
+        int dealt = target.TakeDamage(rawDamage);
+        return new EffectOutcome(Damage: dealt);
+    }
+}
+
+// no UI notify the enemy has burn yet
+public class ApplyBurnEffect(int duration) : SkillEffect
+{
+    public EffectOutcome Apply(Character user, Character target, Random rng)
+    {
+        target.BurnDuration = Math.Max(duration, target.BurnDuration);
+        return new EffectOutcome();
+    }
+}
+
+// No UI for this too, also need to adjust targeting for this to work first.
+public class HealEffect(int amount) : SkillEffect
+{
+    public EffectOutcome Apply(Character user, Character target, Random rng)
+    {
+        int healed = target.Heal(amount);
+        return new EffectOutcome(Heal: healed);
     }
 }
 
 public class CombatManager
+// sometime I wonder what this class do
+// right now it domain layer, damage calculation logic and effect logic.
 {
     public static double ResolveAttack(double attackPower, double defensePower)
     {
@@ -79,10 +94,6 @@ public class CombatManager
         double damageReceive = attackPower * (1.0 - defenseRatio);
         return Math.Max(damageReceive, 1);
     }
-
-    // need ISkill? probably no for a small homework game with 3 skill
-    // basic attack
-
 
     // initially I put the check burn duration inside turn manager, but it probably better put it here.
     public static EffectResult TickBurn(Character character)
@@ -99,5 +110,24 @@ public class CombatManager
         }
         return new EffectResult(tick, actualDamage, "Burn");
     }
+}
+
+public class SkillRegistry
+{
+    public static readonly Skill Slash = new("Slash", 0, TargetingMode.SingleEnemy,
+        [ new DamageEffect(1.0, 0, 1.0, 0) ]);
+
+    public static readonly Skill Pierce = new("Pierce", 5, TargetingMode.SingleEnemy,
+        [ new DamageEffect(0.8, 5, 0.8, 0) ]);
+
+    public static readonly Skill Fireball = new("Fire ball", 10, TargetingMode.AllEnemies,
+        [ new DamageEffect(1.2, 10, 1.0, 0), new ApplyBurnEffect(5) ]);
+
+    // need to update targeting first...
+    // public static Skill CreateHeal()
+    // {
+    //     return new Skill("Heal", 8, TargetingMode.SingleAlly,
+    //         [ new HealEffect(20) ]);
+    // }
 }
 

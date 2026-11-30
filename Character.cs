@@ -9,11 +9,11 @@ public class Character
     public int AttackPower{get; private set;}=10;
     public bool IsPlayerControlled { get; set; }
     
-    private readonly List<ISkill> _skills;
-    public IReadOnlyList<ISkill> Skills => _skills;
+    private readonly List<Skill> _skills;
+    public IReadOnlyList<Skill> Skills => _skills;
     public int BurnDuration{get; set;}=0; 
 
-    public Character(string name, int maxHealth, int maxMana, int defense, int attackPower, List<ISkill> skills, bool isPlayerControlled = false)
+    public Character(string name, int maxHealth, int maxMana, int defense, int attackPower, List<Skill> skills, bool isPlayerControlled = false)
     {
         Name = name;
         MaxHealth = maxHealth;
@@ -58,7 +58,7 @@ public class Character
 
     // idk if it worth making this function, since I doubt it going to change for some functionality in the future
     // hide the query logic for readability maybe? idk
-    public IReadOnlyList<ISkill> GetUsableSkill()
+    public IReadOnlyList<Skill> GetUsableSkill()
     {
         return _skills.Where(s => s.CanUse(this)).ToList();
     }
@@ -69,18 +69,18 @@ public static class CharacterCreator
     public static Character CreateGrunt()
     {
         return new Character("Grunt", 80, 15, 5, 10, [
-            new SlashAttack(),
-            new PierceSkill(),
-            new FireballSkill()
+            SkillRegistry.Slash,
+            SkillRegistry.Pierce,
+            SkillRegistry.Fireball
         ], false);
     }
 
     public static Character CreatePlayer()
     {
         return new Character("Player A",100,25,10,15, [
-            new SlashAttack(),
-            new PierceSkill(),
-            new FireballSkill()
+            SkillRegistry.Slash,
+            SkillRegistry.Pierce,
+            SkillRegistry.Fireball
         ], true);
     }
 }
