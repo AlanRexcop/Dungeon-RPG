@@ -15,8 +15,12 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
     {
         // apply status to player
         // this is really hard to loop(apply effect -> show UI animation), cant wrap my head around yet
-        EffectResult effect = CombatManager.TickBurn(activeCharacter);
-        uIManager.showEffect(activeCharacter, effect);
+        // this part here could be refactor to pre input combat event, right now only use for status so abstract tick burn into combat event is a bit premature
+        var effect = CombatManager.TickBurn(activeCharacter);
+        // duct tape fix, need to think more about how to pass event, or maybe nah, this work fine for now
+        // very bad here since Turn manager now need to know domain effect logic.
+        if (effect is CombatEvent.StatusTickedEvent tick && tick.Status != Status.None)
+            uIManager.showCombatEvent(effect);
 
         if(activeCharacter.Health <= 0) // check if dead after burning
         {
@@ -33,17 +37,22 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
                 uIManager.showSkipTurn(activeCharacter);
                 return;
             }
-            Character? target = GetTarget(activeCharacter); // should i make this return index? kinda want to avoid null
-            if(target is null)continue;
             Skill skill = activeCharacter.Skills[skillChoice-1];
-            AttackResult result = skill.Execute(activeCharacter, target, rng);
-            uIManager.showAction(activeCharacter, target, result); // if need to upgrade to console graphic with animation, can make a fire command here that log animation and the time it fire. UI manager can then iterate all the event and play the correct frame and animation 
+            List<Character>? targets = GetTarget(activeCharacter, skill.Targeting); // should i make this return index? kinda want to avoid null
+            if(targets is null)continue;
+            // hmm... this a bit hard to do. last time I would just do this without thinking about how to pass message to UI properly
+            // the UI I want is, player use fireball -> enemy A receive X damage -> enemy B receive X damage
+            // properly need to turn attack result into a list...
+            var result = skill.Execute(activeCharacter, targets, rng);  
+            uIManager.showSkillResult(result); // if need to upgrade to console graphic with animation, can make a fire command here that log animation and the time it fire. UI manager can then iterate all the event and play the correct frame and animation 
             
             // check enemy dead, here turn manager have to know player state, not very clear but work for now
-            // should move this logic else where, in case of aoe
-            if(target.Health <= 0)
+            // should move this logic else where, in case of aoe.
+            // -> idk, work for aoe now
+            foreach (var t in targets)
             {
-                uIManager.showDead(target);
+                if (t.Health <= 0)
+                    uIManager.showDead(t);
             }
             break;
         }
@@ -62,9 +71,9 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
             else if(Enemies[activeIdx-1].Health > 0)
             {
                 RunTurn(Enemies[activeIdx-1]);
-                Thread.Sleep(TurnDelayTime);
+                uIManager.Pause(TurnDelayTime);
             }
-            activeIdx = (activeIdx + 1) % (Enemies.Count+1);
+            activeIdx = (activeIdx + 1) % (Enemies.Count + 1);
         }
 
         // this probably fine, since this function only handle battle loop and fire win loss condition
@@ -81,23 +90,43 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
     }
 
     // choosing target logic can be here later, input is support to be player input to target specific enemy later
-    public Character? GetTarget(Character activeCharacter) // similar to getAction, should be fine for now, they return different type now anyway
+    public List<Character>? GetTarget(Character activeCharacter, TargetingMode mode) // similar to getAction, should be fine for now, they return different type now anyway
     {
         if (activeCharacter.IsPlayerControlled)
+        // have potential to become god class...
         {
-            int target, status;
-            List<Character>targetable = Enemies.Where(e => e.Health > 0).ToList();
-            do{
-                uIManager.showTarget(targetable); 
-                (target, status) = playerController.GetInput(0, targetable.Count);
-                uIManager.showInputStatus(status);
-            }while (status != 0);
-            if(target==0) return null;
-            return targetable[target-1];
+            if(mode is TargetingMode.AllEnemies)
+            {
+                // logic for aoe skill, return list of all enemy.
+                // UI still show 0 for cancel, 1 for confirm.
+                int target, status;
+                // 
+                List<Character>targetable = Enemies.Where(e => e.Health > 0).ToList();
+                do{
+                    uIManager.showMultiTarget(targetable); 
+                    (target, status) = playerController.GetInput(0, 1);
+                    uIManager.showInputStatus(status);
+                }while (status != 0);
+                if(target==0) return null;
+                return targetable; 
+            }
+            else
+            {
+                int target, status;
+                List<Character>targetable = Enemies.Where(e => e.Health > 0).ToList();
+                do{
+                    uIManager.showTarget(targetable); 
+                    (target, status) = playerController.GetInput(0, targetable.Count);
+                    uIManager.showInputStatus(status);
+                }while (status != 0);
+                if(target==0) return null;
+                return [targetable[target-1]]; 
+            }
+
         }
         else
         {
-            return Player; // need AI target choosing later
+            return [Player]; // need AI target choosing later
         }
     }
     // I seems to have a habit of writting many small function now, that come from me have to refactor a huge research codebase
@@ -144,9 +173,10 @@ public class PlayerController(Func<string?> ReadInput)
 {
     // get player int input, reject if different type or out of range, reflect in status
     // 0 success, 1 for different type, 2 for out of range
+    // probably need enum here, status number is not readable.
     public (int input, int status) GetInput(int min, int max)
     {
-        string input;
+        string? input;
         int status=0;
         do {
             // idk the clean way here, follow AI suggestion. but also later I want to implement event driven input anyway.

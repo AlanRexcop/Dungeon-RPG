@@ -23,6 +23,13 @@ public class UIManager
             Console.WriteLine($"{i + 1}. {character.Skills[i].Name} (MP: {character.Skills[i].ManaCost}) {canUse}");
         }
     }
+
+    public void showMultiTarget(IReadOnlyList<Character> targets) 
+    {
+        Console.WriteLine("0. cancel");
+        Console.WriteLine("1. confirm");
+    }
+    
     // stub for now to make it require list of character
     // duplicate UI with showCombatStatus
     public void showTarget(IReadOnlyList<Character> targets) 
@@ -45,19 +52,56 @@ public class UIManager
                 break;
         }
     }
-    public void showEffect(Character character, EffectResult effect)
+
+    public void showCombatEvent(CombatEvent combatEvent)
     {
-        if(effect.Tick)
-            Log($"{character.Name} took {effect.DamageDealt} {effect.EffectName} damage!");
+        switch (combatEvent)
+        {
+            case CombatEvent.DamageEvent d:
+                Log($"{d.Target.Name} took {d.Amount} damage!");
+                break;
+            case CombatEvent.HealEvent h:
+                Log($"{h.Target.Name} healed for {h.Amount} HP!");
+                break;
+            case CombatEvent.StatusAppliedEvent s:
+                Log($"{s.Target.Name} is afflicted with {s.Status} for {s.Duration} turn(s)!");
+                break;
+            case CombatEvent.StatusTickedEvent t:
+                if (t.Damage > 0)
+                    Log($"{t.Target.Name} took {t.Damage} {t.Status} damage!");
+                else
+                    Log($"{t.Target.Name}'s {t.Status} wore off.");
+                break;
+            case CombatEvent.DefeatedEvent d:
+                Log($"{d.Target.Name} is defeated.");
+                break;
+            default:
+                Log($"Unhandled combat event: {combatEvent}");
+                break;
+        }
     }
 
-    public void showAction(Character doer, Character receiver, AttackResult result)
+    public void showSkillResult(SkillResult result)
     {
-        if(result.Success)
-        	Log($"{doer.Name} used {result.Action} on {receiver.Name} for {result.DamageDealt} damage!");
-		else
-            // probably need skill or combat manager to throw out why the action fail too. was it miss, block, ineffective or out of resource (mana, stamina later on)
-        	Log($"{doer.Name} fail to used {result.Action} on {receiver.Name}");
+        if (!result.Success)
+        {
+            string reason;
+            if (string.IsNullOrWhiteSpace(result.FailureReason))
+                reason = "unknown reason";
+            else 
+                reason = result.FailureReason;
+            Log($"{result.Source.Name} failed to use {result.SkillName} ({reason}).");
+            return;
+        }
+
+        Log($"{result.Source.Name} used {result.SkillName}!");
+        foreach (var hit in result.Hits)
+            showCombatEvent(hit);
+    }
+
+    public void Pause(int ms)
+    {
+        Thread.Sleep(ms);
     }
 
     public void showDead(Character character)
@@ -83,7 +127,7 @@ public class UIManager
     // design choice to show dead enemy
     public void showCombatStatus(Character player, IReadOnlyList<Character> enemies)
     {
-        Console.Clear();
+        // Console.Clear();
         Console.WriteLine($"""
         =================== COMBAT ===================
         {player.Name,-12} HP: {player.Health}/{player.MaxHealth} | MP: {player.Mana}/{player.MaxMana}

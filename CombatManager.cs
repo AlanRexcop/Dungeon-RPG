@@ -1,8 +1,29 @@
-public record AttackResult(bool Success, int DamageDealt, string Action);
-public record EffectResult(bool Tick, int DamageDealt, string EffectName);
+public enum Status{Burn, None} // expand later, not current concern
+// still trying to wrap my head around this, status event got an enum, but damage event and heal event is left seperated.
+// maybe it just domain specific that we don't really know about yet, where grouping effect and differentiate them with enum is find. but damage and heal is more general and should not be group?
+// -> because Damage event and heal event will expand in the future into crit/overkill in the future.
+public abstract record CombatEvent(Character Target) 
+{    
+    public sealed record DamageEvent(Character Target, int Amount) : CombatEvent(Target);
+    public sealed record HealEvent  (Character Target, int Amount) : CombatEvent(Target);
+    public sealed record StatusAppliedEvent(Character Target, Status Status, int Duration) : CombatEvent(Target);
+    public sealed record StatusTickedEvent (Character Target, Status Status, int Damage)   : CombatEvent(Target);
+    public sealed record DefeatedEvent(Character Target) : CombatEvent(Target);
+}
+// why do we want to abstract away combat event?
+// abstract skill need abstract event, different effect like heal and damage need different signal
+
+public record SkillResult(
+    bool Success, Character Source, 
+    string SkillName, IReadOnlyList<CombatEvent> Hits, 
+    string? FailureReason = null
+);
+
+// public record AttackResult(bool Success, int DamageDealt, string Action, int Heal=0);
+// public record EffectResult(bool Tick, int DamageDealt, string EffectName);
 
 // i don't thing this scale very well, maybe a list of <enum, int>, so far only 2 effect so fine
-public record EffectOutcome(int Damage = 0, int Heal = 0);
+// public record EffectOutcome(int Damage = 0, int Heal = 0);
 
 // it start to get complex...
 public enum TargetingMode { SingleEnemy, AllEnemies, Self, SingleAlly }
@@ -26,27 +47,35 @@ public class Skill
     {
         return user.Mana >= ManaCost;
     }
-    public AttackResult Execute(Character attacker, Character defender, Random rng)
+    public SkillResult Execute(Character attacker, List<Character> defenders, Random rng)
     {
         bool success = false;
-        int totalDamage = 0, totalHeal = 0;
-        if (attacker.ConsumeMana(ManaCost))
+        string? failureReason = null;
+        List<CombatEvent> events = new();
+        if (attacker.ConsumeMana(ManaCost)) 
         {
             success = true;
-            foreach (var effect in Effects)
+            // surprisingly easy to do AoE, just add a loop lol
+            foreach (var defender in defenders)
             {
-                var outcome = effect.Apply(attacker, defender, rng);
-                totalDamage += outcome.Damage;
-                totalHeal += outcome.Heal;
+                foreach (var effect in Effects)
+                {
+                    var outcome = effect.Apply(attacker, defender, rng);
+                    events.Add(outcome);
+                }
             }
+        } else {
+            failureReason = "Out of Mana!";
         }
-        return new AttackResult(success, totalDamage, Name);        
+        return new SkillResult(success, attacker, Name, events, failureReason);        
     }
 }
 
 public interface SkillEffect
+// as far as I can get, this interface is for skill effect component. 
+// determine what each component of a skill does.
 {
-    public EffectOutcome Apply(Character user, Character target, Random rng);
+    public CombatEvent Apply(Character user, Character target, Random rng);
 }
 
 public class DamageEffect(
@@ -54,33 +83,33 @@ public class DamageEffect(
     double defenseScale, int flatDefenseBonus
 ) : SkillEffect
 {
-    public EffectOutcome Apply(Character user, Character target, Random rng)
+    public CombatEvent Apply(Character user, Character target, Random rng)
     {
         double attack = user.AttackPower * attackScale + flatAttackBonus;
         double defense = target.Defense * defenseScale + flatDefenseBonus;
         int rawDamage = (int)CombatManager.ResolveAttack(attack, defense);
         int dealt = target.TakeDamage(rawDamage);
-        return new EffectOutcome(Damage: dealt);
+        return new CombatEvent.DamageEvent(target, dealt);
     }
 }
 
 // no UI notify the enemy has burn yet
 public class ApplyBurnEffect(int duration) : SkillEffect
 {
-    public EffectOutcome Apply(Character user, Character target, Random rng)
+    public CombatEvent Apply(Character user, Character target, Random rng)
     {
         target.BurnDuration = Math.Max(duration, target.BurnDuration);
-        return new EffectOutcome();
+        return new CombatEvent.StatusAppliedEvent(target, Status.Burn, target.BurnDuration);
     }
 }
 
 // No UI for this too, also need to adjust targeting for this to work first.
 public class HealEffect(int amount) : SkillEffect
 {
-    public EffectOutcome Apply(Character user, Character target, Random rng)
+    public CombatEvent Apply(Character user, Character target, Random rng)
     {
         int healed = target.Heal(amount);
-        return new EffectOutcome(Heal: healed);
+        return new CombatEvent.HealEvent(target, healed);
     }
 }
 
@@ -96,19 +125,17 @@ public class CombatManager
     }
 
     // initially I put the check burn duration inside turn manager, but it probably better put it here.
-    public static EffectResult TickBurn(Character character)
+    public static CombatEvent TickBurn(Character character)
     {
-        int actualDamage = 0;
-        bool tick = false;
         if(character.BurnDuration > 0)
         {
             // maybe add a fire resistance stat in the future? could be a nice idea for equipment
             int damageReceive = (int)ResolveAttack(2, character.Defense*0.1);
-            actualDamage = character.TakeDamage(damageReceive);
+            int actualDamage = character.TakeDamage(damageReceive);
             character.BurnDuration--;
-            tick = true;
+            return new CombatEvent.StatusTickedEvent(character, Status.Burn, actualDamage);
         }
-        return new EffectResult(tick, actualDamage, "Burn");
+        return new CombatEvent.StatusTickedEvent(character, Status.None, 0);
     }
 }
 

@@ -12,22 +12,78 @@ static public class Test
         return true;
     }
 
+    static bool testCanUseManaBoundary()
+    {
+        var skill = new Skill("ManaTest", 10, TargetingMode.SingleEnemy, []);
+
+        // Under mana: 9 < 10 -> cannot use
+        var under = new Character("Under", 100, 10, 10, 10, []);
+        under.ConsumeMana(1);
+        if (skill.CanUse(under)) return false;
+
+        // Exactly mana: 10 == 10 -> can use
+        var exact = new Character("Exact", 100, 10, 10, 10, []);
+        if (!skill.CanUse(exact)) return false;
+
+        // Over mana: 20 > 10 -> can use
+        var over = new Character("Over", 100, 20, 10, 10, []);
+        if (!skill.CanUse(over)) return false;
+
+        return true;
+    }
+
     static bool TestBurnTicking()
     {
         var character = new Character("Dummy", 100, 10, 0, 10, []);
         character.BurnDuration = 1;
 
         // First tick: should deal damage and decrement to 0
-        EffectResult effect = CombatManager.TickBurn(character);
-        if (!effect.Tick || character.BurnDuration != 0 || character.Health == 100) return false;
+        var effect = CombatManager.TickBurn(character);
+        if (effect is not CombatEvent.StatusTickedEvent tick
+            || tick.Damage <= 0
+            || character.BurnDuration != 0
+            || character.Health == 100)
+            return false;
 
         // Second tick: burn expired, should not tick
-        EffectResult effectAgain = CombatManager.TickBurn(character);
-        if (effectAgain.Tick) return false;
+        var effectAgain = CombatManager.TickBurn(character);
+        if (effectAgain is not CombatEvent.StatusTickedEvent tickAgain
+            || tickAgain.Damage != 0
+            || character.BurnDuration != 0)
+            return false;
 
         return true;
     }
 
+    static bool TestApplyBurnEffectRefresh()
+    {
+        var effect = new ApplyBurnEffect(5);
+        var rng = new Random();
+        var user = new Character("Caster", 100, 20, 10, 10, []);
+
+        // Existing ≤ 5: applying 5 raises it to exactly 5, not above
+        var low = new Character("Low", 100, 10, 0, 10, []) { BurnDuration = 3 };
+        effect.Apply(user, low, rng);
+        if (low.BurnDuration != 5) return false;
+
+        // Existing == 5: applying 5 keeps it at 5
+        var equal = new Character("Equal", 100, 10, 0, 10, []) { BurnDuration = 5 };
+        effect.Apply(user, equal, rng);
+        if (equal.BurnDuration != 5) return false;
+
+        // Existing > 5: applying 5 does not shrink below the higher existing duration
+        var high = new Character("High", 100, 10, 0, 10, []) { BurnDuration = 7 };
+        effect.Apply(user, high, rng);
+        if (high.BurnDuration != 7) return false;
+
+        // Not burning yet: applying 5 sets it to 5
+        var fresh = new Character("Fresh", 100, 10, 0, 10, []) { BurnDuration = 0 };
+        effect.Apply(user, fresh, rng);
+        if (fresh.BurnDuration != 5) return false;
+
+        return true;
+    }
+    
     static bool TestConsumeMana()
     {
         // Character initialized with 20/20 Mana
@@ -151,6 +207,12 @@ static public class Test
             return false;
         }
 
+        if (!testCanUseManaBoundary())
+        {
+            Console.WriteLine("Tests Mana Boundary Requirement failed. Exiting.");
+            return false;
+        }
+
         if (!TestConsumeMana())
         {
             Console.WriteLine("Tests Consume Mana failed. Exiting.");
@@ -166,6 +228,12 @@ static public class Test
         if (!TestRestoreMana())
         {
             Console.WriteLine("Tests Restore Mana failed. Exiting.");
+            return false;
+        }
+
+        if (!TestApplyBurnEffectRefresh())
+        {
+            Console.WriteLine("Tests Apply Burn Effect Refresh failed. Exiting.");
             return false;
         }
 
