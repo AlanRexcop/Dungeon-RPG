@@ -125,7 +125,7 @@ public class CombatManager
     }
 
     // initially I put the check burn duration inside turn manager, but it probably better put it here.
-    public static CombatEvent TickBurn(Character character)
+    public static CombatEvent? TickBurn(Character character)
     {
         if(character.BurnDuration > 0)
         {
@@ -135,7 +135,7 @@ public class CombatManager
             character.BurnDuration--;
             return new CombatEvent.StatusTickedEvent(character, Status.Burn, actualDamage);
         }
-        return new CombatEvent.StatusTickedEvent(character, Status.None, 0);
+        return null;
     }
 }
 

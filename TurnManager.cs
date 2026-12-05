@@ -17,9 +17,8 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
         // this is really hard to loop(apply effect -> show UI animation), cant wrap my head around yet
         // this part here could be refactor to pre input combat event, right now only use for status so abstract tick burn into combat event is a bit premature
         var effect = CombatManager.TickBurn(activeCharacter);
-        // duct tape fix, need to think more about how to pass event, or maybe nah, this work fine for now
-        // very bad here since Turn manager now need to know domain effect logic.
-        if (effect is CombatEvent.StatusTickedEvent tick && tick.Status != Status.None)
+        // duct tape fix
+        if (effect is not null)
             uIManager.showCombatEvent(effect);
 
         if(activeCharacter.Health <= 0) // check if dead after burning
@@ -60,25 +59,32 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
 
     public void gameloop()
     {
-        int activeIdx = 0;
-        BattleOutcome outcome;
-        while ((outcome = IsBattleConclude()) == BattleOutcome.InProgress)
+        List<int> turnOrder = Enumerable.Range(0, Enemies.Count + 1).ToList();
+
+        while (IsBattleConclude() == BattleOutcome.InProgress)
         {
-            if(activeIdx == 0){
-                uIManager.showCombatStatus(Player, Enemies); // dont know if this clean lol, but condition in runturn for player ui is weird when there already an condition here
-                RunTurn(Player);
-            }
-            else if(Enemies[activeIdx-1].Health > 0)
+            Shuffle(turnOrder);
+            foreach (int idx in turnOrder)
             {
-                RunTurn(Enemies[activeIdx-1]);
-                uIManager.Pause(TurnDelayTime);
+                if (IsBattleConclude() != BattleOutcome.InProgress)
+                    break;
+
+                if (idx == 0)
+                {
+                    uIManager.showCombatStatus(Player, Enemies);
+                    RunTurn(Player);
+                }
+                else if (Enemies[idx - 1].Health > 0)
+                {
+                    RunTurn(Enemies[idx - 1]);
+                    uIManager.Pause(TurnDelayTime);
+                }
             }
-            activeIdx = (activeIdx + 1) % (Enemies.Count + 1);
         }
 
         // this probably fine, since this function only handle battle loop and fire win loss condition
         // probably still clean.
-        if (outcome == BattleOutcome.PlayerLoses)
+        if (IsBattleConclude() == BattleOutcome.PlayerLoses)
         {
             uIManager.showLoss(Player);
         }
@@ -89,44 +95,46 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
         uIManager.WaitForExit();
     }
 
+    // Fisher-Yates shuffle using the built-in Random
+    private void Shuffle(List<int> list)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int j = rng.Next(i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+
     // choosing target logic can be here later, input is support to be player input to target specific enemy later
     public List<Character>? GetTarget(Character activeCharacter, TargetingMode mode) // similar to getAction, should be fine for now, they return different type now anyway
     {
         if (activeCharacter.IsPlayerControlled)
         // have potential to become god class...
         {
+            List<Character>targetable = Enemies.Where(e => e.Health > 0).ToList();
             if(mode is TargetingMode.AllEnemies)
             {
                 // logic for aoe skill, return list of all enemy.
                 // UI still show 0 for cancel, 1 for confirm.
-                int target, status;
-                // 
-                List<Character>targetable = Enemies.Where(e => e.Health > 0).ToList();
-                do{
-                    uIManager.showMultiTarget(targetable); 
-                    (target, status) = playerController.GetInput(0, 1);
-                    uIManager.showInputStatus(status);
-                }while (status != 0);
-                if(target==0) return null;
-                return targetable; 
+                int target = uIManager.PromptChoice(
+                    () => uIManager.showMultiTarget(targetable),
+                    () => playerController.GetInput(0, 1));
+                if (target == 0) return null;
+                return targetable;
             }
             else
             {
-                int target, status;
-                List<Character>targetable = Enemies.Where(e => e.Health > 0).ToList();
-                do{
-                    uIManager.showTarget(targetable); 
-                    (target, status) = playerController.GetInput(0, targetable.Count);
-                    uIManager.showInputStatus(status);
-                }while (status != 0);
-                if(target==0) return null;
-                return [targetable[target-1]]; 
+                int single = uIManager.PromptChoice(
+                    () => uIManager.showTarget(targetable),
+                    () => playerController.GetInput(0, targetable.Count));
+                if (single == 0) return null;
+                return [targetable[single - 1]];
             }
 
         }
         else
         {
-            return [Player]; // need AI target choosing later
+            return [aiController.GetTarget([Player])]; // need AI target choosing later
         }
     }
     // I seems to have a habit of writting many small function now, that come from me have to refactor a huge research codebase
@@ -136,16 +144,13 @@ public class TurnManager(Character player, List<Character> enemies, UIManager UI
     {
         if(activeCharacter.IsPlayerControlled)
         {
-            int input, status;
-            do{
-                // need player state or skill list data to do skill menu. 
-                // but passing player state to UI might be bad. the player stat is not final and might need change depend on gameplay tuning
-                // might be a better idea to declare an interface function to pass the needed data.
-				uIManager.showActionList(activeCharacter);
-                (input, status) = playerController.GetInput(0, activeCharacter.Skills.Count);
-                uIManager.showInputStatus(status);
-            }while (status != 0);
-            return input;
+            // need player state or skill list data to do skill menu. 
+            // but passing player state to UI might be bad. the player stat is not final and might need change depend on gameplay tuning
+            // might be a better idea to declare an interface function to pass the needed data.
+            // -> we don't need that much guard if the list is read only, or change to pass the usable skill list from here. but not need now.
+            return uIManager.PromptChoice(
+                () => uIManager.showActionList(activeCharacter),
+                () => playerController.GetInput(0, activeCharacter.Skills.Count));
         }
         else
         {
@@ -210,5 +215,10 @@ public class AIController(Random rng)
             .ToList();
         if (usable.Count == 0) return 0;
         return usable[rng.Next(usable.Count)].index + 1;
+    }
+
+    public Character GetTarget(List<Character> targetable)
+    {
+        return targetable[rng.Next(targetable.Count)];
     }
 }

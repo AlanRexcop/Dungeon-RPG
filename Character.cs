@@ -55,13 +55,6 @@ public class Character
             return true;
         }else return false;
     }
-
-    // idk if it worth making this function, since I doubt it going to change for some functionality in the future
-    // hide the query logic for readability maybe? idk
-    public IReadOnlyList<Skill> GetUsableSkill()
-    {
-        return _skills.Where(s => s.CanUse(this)).ToList();
-    }
 }
 
 public static class CharacterCreator

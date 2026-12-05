@@ -27,6 +27,10 @@ public class UIManager
     public void showMultiTarget(IReadOnlyList<Character> targets) 
     {
         Console.WriteLine("0. cancel");
+        foreach(var c in targets){
+            Console.WriteLine($"{c.Name} (HP: {c.Health}/{c.MaxHealth})");
+        }
+        Console.WriteLine("0. cancel");
         Console.WriteLine("1. confirm");
     }
     
@@ -143,5 +147,17 @@ public class UIManager
         Console.WriteLine();
         Console.WriteLine("Press any key to exit...");
         Console.ReadKey(intercept: true);
+    }
+
+    public int PromptChoice(Action showPrompt, Func<(int input, int status)> getInput)
+    {
+        int input, status;
+        do
+        {
+            showPrompt();
+            (input, status) = getInput();
+            showInputStatus(status);
+        } while (status != 0);
+        return input;
     }
 }
