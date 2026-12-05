@@ -1,13 +1,28 @@
 // need combat state, eg player state.
-public class UIManager
+public class UIManager(Character player, List<Character> enemies)
 {
     private readonly List<string> _combatLog = new();
     public IReadOnlyList<string> CombatLog => _combatLog;
+    public int consoleWidth = 50;
+    public int logHeight = 30;
+
+    private void drawTurnCombatLog()
+    {
+        int historyLen = CombatLog.Count;
+        for(int i = 0; i < Math.Min(CombatLog.Count, logHeight); i++)
+        {
+            Console.SetCursorPosition(consoleWidth, i);
+            Console.Write(CombatLog[i + Math.Max(historyLen - 30, 0)]);
+        }
+    }
 
     private void Log(string message)
     {
+        Console.Clear();
         _combatLog.Add(message);
-        Console.WriteLine(message);
+        showCombatStatus(player, enemies);
+        drawTurnCombatLog();
+        // Console.WriteLine(message);
     }
     // need player state
     // show player to input a number
@@ -26,6 +41,7 @@ public class UIManager
 
     public void showMultiTarget(IReadOnlyList<Character> targets) 
     {
+        Console.SetCursorPosition(0, 5+enemies.Count + player.Skills.Count);
         Console.WriteLine("0. cancel");
         foreach(var c in targets){
             Console.WriteLine($"{c.Name} (HP: {c.Health}/{c.MaxHealth})");
@@ -38,6 +54,7 @@ public class UIManager
     // duplicate UI with showCombatStatus
     public void showTarget(IReadOnlyList<Character> targets) 
     {
+        Console.SetCursorPosition(0, 5+enemies.Count + player.Skills.Count);
         Console.WriteLine("0. cancel");
         for (int i = 0; i < targets.Count; i++)
             Console.WriteLine($"{i + 1}. {targets[i].Name} (HP: {targets[i].Health}/{targets[i].MaxHealth})");
@@ -129,9 +146,11 @@ public class UIManager
     }
 	// properly need a proper struct to wrap combat status here
     // design choice to show dead enemy
-    public void showCombatStatus(Character player, IReadOnlyList<Character> enemies)
+    public void showCombatStatus(Character Player, List<Character> Enemies)
     {
-        // Console.Clear();
+        player=Player;
+        enemies=Enemies;
+        Console.SetCursorPosition(0,0);
         Console.WriteLine($"""
         =================== COMBAT ===================
         {player.Name,-12} HP: {player.Health}/{player.MaxHealth} | MP: {player.Mana}/{player.MaxMana}
@@ -154,6 +173,7 @@ public class UIManager
         int input, status;
         do
         {
+            Console.SetCursorPosition(0, 4+enemies.Count);
             showPrompt();
             (input, status) = getInput();
             showInputStatus(status);
